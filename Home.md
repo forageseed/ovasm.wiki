@@ -1,34 +1,23 @@
-# ovasm
+# OVASM Wiki
 
-**Assemble plant mitochondrial and chloroplast genomes from sequencing reads — and get the evidence, not just one sequence.**
+**Evidence-stratified organelle genome assembly, base-modification profiling, and species pan-genome reconstruction across eukaryotes.**
 
 [English](Home) | [简体中文](zh-Home)
 
-ovasm is one small program. You give it whole-genome reads (HiFi, ONT, CLR or Illumina); it picks out the organelle
-reads, builds an assembly graph, counts the reads that support every junction, and unfolds representative molecules.
-It says so when the reads cannot tell the structures apart. It ships with a land-plant seed library, so no reference
-file is needed. It is part of [OrganelleVerse](https://github.com/forageseed/organelleverse).
+OVASM ships as a single self-contained Rust executable with zero external runtime dependencies. **All built-in seed genomes, protein panels, `.ovseed` packs, and nuclear rDNA filters are compiled directly into the binary**, so it runs offline out of the box across Linux, macOS, Windows, Docker, Apptainer, and Conda environments.
 
-![ovasm workflow](https://raw.githubusercontent.com/forageseed/ovasm/main/docs/workflow.svg)
+![How OVASM works](https://raw.githubusercontent.com/forageseed/ovasm/main/docs/figures/fig1_ovasm_architecture.png)
 
-## Start here
+## Navigation
 
-| I want to... | Page |
+| Topic | Page |
 |---|---|
-| install it on Linux, macOS or Windows and put it on my `PATH` | [Installation](Installation) |
-| assemble my first genome | [Quick start](Quick-start) |
-| understand every output file | [Outputs](Outputs) |
-| know which seeds it uses, or use my own | [Seed library](Seed-library) |
-| assemble without any reference | [Seed-free mode](Seed-free-mode) |
-| see how it compares with Oatk, HiMT and PMAT | [Benchmarks](Benchmarks) |
-| fix a problem | [FAQ](FAQ) |
-
-## In one minute
-
-```bash
-git clone https://github.com/forageseed/ovasm.git && cd ovasm
-cargo install --path .
-ovasm run --reads sample.hifi.fastq.gz --organelle both --out out/ --threads 8
-```
-
-Read `out/mitochondrion/summary.json` and `out/plastid/summary.json` before you trust a result.
+| Install via direct binary, Docker, Apptainer `.sif`, Conda, or source | [Installation](Installation) |
+| Copy-paste recipes for `run auto`, HiFi, ONT, hybrid, Illumina, modBAM, and `pan` | [Quick start](Quick-start) |
+| Verified CLI flags, lineage codes, caching, and module reference | [Parameters](Parameters) |
+| Understand `result.json`, `molecules.fasta`, `organelle.gfa`, and `evidence.json` | [Outputs](Outputs) |
+| Compiled-in plant/animal/fungal seed libraries, `.ovseed`, and custom `-S` | [Seed library](Seed-library) |
+| Sample-native protein self-seeding (`-P`) and seed-free discovery | [Seed-free mode](Seed-free-mode) |
+| Single-pass `modBAM` decoding and epigenetic NUMT/NUPT filtering | [Methylation](Methylation) |
+| Merge `organelle.gfa` panels and reconstruct cohorts from short reads | [Pangenome](Pangenome) |
+| Common questions (`decisive=false`, `k_accepted=false`, BGZF speed, cleanup) | [FAQ](FAQ) |

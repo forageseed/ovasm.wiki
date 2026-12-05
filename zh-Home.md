@@ -1,33 +1,23 @@
-# ovasm
+# OVASM 中文百科
 
-**用测序数据组装植物线粒体和叶绿体基因组，给出的不只是一条序列，还有证据。**
+**跨真核生物全谱系的证据分层细胞器基因组组装、碱基甲基化分析与物种泛基因组重建引擎。**
 
 [English](Home) | [简体中文](zh-Home)
 
-ovasm 是一个小程序。你给它全基因组测序数据（HiFi、ONT、CLR 或 Illumina），它挑出细胞器 reads，建组装图，
-数出支持每个连接点的 reads，再解出代表分子；reads 分不出结构时它会明说。程序内置了陆生植物种子库，
-所以不需要参考文件。它是 [OrganelleVerse](https://github.com/forageseed/organelleverse) 的一部分。
+OVASM 是零外部运行时依赖的纯 Rust 单一可执行文件。**全部内置种子库、三界保守蛋白面板、`.ovseed` 标记包与核 rDNA 过滤库均已编译打入可执行文件内部**，安装后无需额外下载数据库即可离线运行，原生支持直接二进制、Docker、Apptainer `.sif`、Conda 与源码编译五种部署方式。
 
-![ovasm 流程](https://raw.githubusercontent.com/forageseed/ovasm/main/docs/workflow.svg)
+![OVASM 工作框架](https://raw.githubusercontent.com/forageseed/ovasm/main/docs/figures/fig1_ovasm_architecture.png)
 
-## 从这里开始
+## 文档导航
 
-| 我想…… | 页面 |
+| 主题 | 页面 |
 |---|---|
-| 在 Linux、macOS 或 Windows 上安装，并放进 `PATH` | [安装](zh-Installation) |
-| 拼出第一个基因组 | [快速上手](zh-Quick-start) |
-| 看懂每个输出文件 | [输出文件](zh-Outputs) |
-| 了解它用哪些种子，或用自己的种子 | [种子库](zh-Seed-library) |
-| 完全不用参考序列来组装 | [无种子模式](zh-Seed-free-mode) |
-| 看它和 Oatk、HiMT、PMAT 的比较 | [测评](zh-Benchmarks) |
-| 解决问题 | [常见问题](zh-FAQ) |
-
-## 一分钟上手
-
-```bash
-git clone https://github.com/forageseed/ovasm.git && cd ovasm
-cargo install --path .
-ovasm run --reads sample.hifi.fastq.gz --organelle both --out out/ --threads 8
-```
-
-用结果之前，先看 `out/mitochondrion/summary.json` 和 `out/plastid/summary.json`。
+| 直接二进制、Docker、Apptainer `.sif`、Conda 与源码安装 | [安装与容器](zh-Installation) |
+| `run auto`、HiFi、ONT、混合、Illumina、modBAM 与 `pan` 常用命令 | [快速上手](zh-Quick-start) |
+| 全量核心参数含义、默认值与平台差异说明 | [参数手册](zh-Parameters) |
+| `result.json`、`molecules.fasta`、`organelle.gfa` 与各输出文件详解 | [输出文件](zh-Outputs) |
+| 编译内置的三界种子库、`.ovseed` 与自定义 `-S` 用法 | [内置种子库](zh-Seed-library) |
+| 无参考蛋白自播种（`-P`）与深度簇无种子识别 | [无种子与蛋白自播种](zh-Seed-free-mode) |
+| 原生 `modBAM` 甲基化分析与表观剔除 NUMT/NUPT | [甲基化与 NUMT 过滤](zh-Methylation) |
+| 物种泛细胞器图谱构建、短读段个体重建与群体汇总 | [物种泛图](zh-Pangenome) |
+| 常见问题（`decisive=false`、`k_accepted=false`、BGZF 提速、空间清理） | [常见问题](zh-FAQ) |

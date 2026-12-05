@@ -1,1 +1,1 @@
-ovasm is part of [OrganelleVerse](https://github.com/forageseed/organelleverse) · MIT License · English is the default; 中文页面以 `zh-` 开头。
+OVASM v1.2.1 · MIT License · [Repository](https://github.com/forageseed/ovasm) · English default; 中文页面以 `zh-` 开头。

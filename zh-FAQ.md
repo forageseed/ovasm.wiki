@@ -2,57 +2,29 @@
 
 [English](FAQ) | [简体中文](zh-FAQ)
 
-## 需要参考基因组吗？
+## 内置种子库是编译进程序的吗？需要另外下载吗？
 
-不需要。ovasm 有内置的[种子库](zh-Seed-library)，没给 `--seeds` 时就用它。近缘物种的基因组通常能招到更多 reads，
-有的话就给一个。完全没有接近的序列时，可以试试[无种子模式](zh-Seed-free-mode)。
+**是的，全部已直接编译进单一可执行文件。** 所有植物/动物/真菌核苷酸种子、三界蛋白面板（`data/*.faa`）、NCBI 遗传密码表、核 rDNA 排杂参考与 `seeddb/full-eukaryota.ovseed` 均在编译时打入 `ovasm` 程序内部，拷贝单文件即可离线运行。只有针对特别冷门或需要自定义参考的物种时，才需通过 `-S` / `--seeds` 额外指定。
 
-## 可以用哪些 reads？
+## 处理 >50 GB 超大 HiFi 文库怎么跑最快？
 
-全基因组测序数据：PacBio HiFi（默认）、ONT 和 CLR（先用 `ovasm correct` 纠错）、Illumina（`--read-type sr`）。
-无种子模式只支持 HiFi。已经属于某个细胞器的 reads 用 `--read-set target` 输入。
+1. **优先使用 `bgzip` 压缩（`.bgz` 或 `bgzip` 产出的 `.fq.gz`）：** OVASM 对 BGZF 格式启用多核并行解压与校验；普通单成员 `.gz` 在首轮扫描受限于单流解压速度。
+2. **保证缓存盘留足至少 20 GB 额外余量：** 磁盘预算允许时，OVASM 会自动将压缩后的 2-bit 序列与无损质量块落盘缓存，使输出阶段不必重新解压扫描原始文件。
 
-## `decisive=false` 是什么意思？有问题吗？
+## 支持哪些测序输入与模式？
 
-没问题。植物线粒体常常同时以多种排列存在，reads 往往同样符合不止一种。ovasm 给你一个代表，并且明说。
-`evidence.json` 能看出每个连接点支持得有多好。
+- 不确定时直接用 **`ovasm run auto`**：自动识别 HiFi、ONT、长短混合、Illumina 短读段及 `modBAM`。
+- 已明确数据类型时可用 **`run hifi`**（支持 FASTQ/FASTA/BAM/uBAM）、**`run ont`**（自动区分 R10/R9/CLR）、**`run hybrid`** 与 **`run short`**。
+- 若读段已预先富集纯化为纯细胞器文库，加上 `--read-set target` 即可跳过招募直接组装。
 
-## `k_accepted` 是 `false`，怎么办？
+## `decisive=false` 代表组装失败了吗？
 
-没有哪个 k 的分子能解释至少一半的图，所以 ovasm 保留了最接近的一次。请谨慎对待结果：试试更近的种子（`--seeds`），
-看 `summary.json` 里的 `k_tried`，或者看 `assembly.gfa` 里的图（比如用 Bandage）。
+不是。植物线粒体普遍存在重复介导的多构象共存，原始读段往往等概率支持多种异构体。OVASM 会在 `molecules.fasta` 给出一条代表展开构象，并在 `organelle.gfa` 中完整保留全部读段支撑连接与拷贝数；可通过 `evidence.json` 查看每处连接的支持读段数。
 
-## 得到了好几个分子，但这个基因组应该是一个环。
+## 为什么跑完后中间文件不见了？
 
-通常是招到的 reads 里有缺口：种子太远，或者深度太低。试试更近的种子或 `--recruit both`。
-`molecules.partial.fasta`（如果有）里是 reads 连起来、但没有分子能解释的路径；它们不是分子。
+为避免占用数十 GB 磁盘，状态为 `complete` 或 `partial` 时 OVASM 默认自动删除本次记录的大体积招募中间文件（如 `recruit/numt_candidates.fastq`、各轮临时读段池等），并在 `summary.json` 的 `intermediates_removed` 列出。最终招募读段 `recruit/<organelle>.fastq` 与所有 FASTA/GFA/JSON 报告均永久保留；如需全部留存可加 `--keep-intermediates`。
 
-## ovasm 停下来，提示招到的少于 100 kb。
+## 遇到 `k_accepted: false` 怎么办？
 
-匹配上种子的 reads 很少。这个物种大概离库太远：用 `--seeds` 给一个近缘物种，或者试试 `--recruit discover` / `--recruit both`。
-
-## 能在 Windows 和 macOS 上用吗？
-
-Windows 上能编译能运行（已测试）。macOS 没测过；Rust 的编译是标准的，应该能用，但我们不能保证。见[安装](zh-Installation)。
-
-## 要多少内存和时间？
-
-HiFi 数据在对原始 reads 扫一遍之后只要几分钟，用几百 MB 内存。最费资源的步骤是无种子的 `discover`
-（11 GB 的数据上 6.9 GB）和 ONT 的混合纠错（2.3 GB）。详情见[测评](zh-Benchmarks)。
-
-## 能在 Python 里用吗？
-
-通过 [OrganelleVerse](https://github.com/forageseed/organelleverse)：
-`ov.assembly.assemble(data, organelle="mitochondrion", method="ovasm")`。把 `ovasm` 放进 `PATH`，
-或者设置 `ORG_VERSE_OVASM_BIN`（[安装](zh-Installation)）。
-
-## 它比 Oatk 或 HiMT 好吗？
-
-跨物种上我们没有证明过。在我们用同一套打分做的两个比较里（Col-0 线粒体和 63 个叶绿体基因组），ovasm 给出了完整的环、更快、
-内存更少；Oatk 在 Col-0 上多找到一个连接点（8/8 对 7/8），两者在 63 个叶绿体上都全部成功。这些用的都是我们已经看过的数据；
-在新物种的盲测里，ovasm 最后两轮分别通过 12 个任务中的 8 个和 7 个，其他工具没有被正面打分。
-见[测评](zh-Benchmarks)，并把新物种上的结果当作需要核对的东西。
-
-## 怎么引用？
-
-目前没有论文。请引用这个仓库和版本号（`ovasm --version`）。
+说明 `1001 → 101` `k` 阶梯均未达到“代表分子覆盖图总长一半”的门槛，程序已保留最接近的一档结果。建议传入近缘物种种子（`-S`），用 Bandage 查看 `organelle.gfa` / `organelle.unresolved.gfa`，或启用 `--recruit both` / `--recover-mito-paths`。

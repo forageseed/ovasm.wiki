@@ -2,117 +2,77 @@
 
 [English](Installation) | [简体中文](zh-Installation)
 
-ovasm is built from source with **Rust 1.80 or newer**. There are no pre-built binaries yet. On every system the steps
-are the same: install Rust, build, and make sure the `ovasm` program is on your `PATH`. `cargo install --path .` does
-the last two together.
+All OVASM `1.2.1` binaries, container images, and Conda recipes ship the self-contained Rust engine with **all built-in seed databases compiled into the executable**. No external database download, Python environment, or `htslib` runtime library is needed.
 
-| System | Tested by us |
-|---|---|
-| Linux | yes |
-| Windows | yes |
-| macOS | no (the steps are the standard Rust ones) |
+## 1. Direct Binary (Recommended)
 
-## Linux
+### Linux x86_64 (glibc ≥ 2.34) & macOS (`arm64` / `x86_64`)
 
-```bash
-# 1. Rust. Skip this if `cargo --version` already works. A C compiler such as gcc is needed.
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-
-# 2. Build and install into ~/.cargo/bin
-git clone https://github.com/forageseed/ovasm.git
-cd ovasm
-cargo install --path .
-
-# 3. Check. Open a new shell first if the command is not found.
+```sh
+curl -fsSL https://raw.githubusercontent.com/forageseed/ovasm/v1.2.1/scripts/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 ovasm --version
 ```
 
-rustup adds `~/.cargo/bin` to the `PATH` of new shells. No compiler? Debian/Ubuntu: `sudo apt install build-essential`;
-Fedora: `sudo dnf install gcc`.
+Offline install from downloaded assets:
 
-**Put it somewhere else**
-
-```bash
-cargo build --release
-install -m 755 target/release/ovasm ~/.local/bin/                 # a folder that is on your PATH
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc           # only if that folder is not on it yet
+```sh
+sh scripts/install.sh --bin-dir /path/to/my/bin \
+  --archive /path/to/ovasm-v1.2.1-linux-x86_64.tar.gz \
+  --checksums /path/to/SHA256SUMS
 ```
 
-**Into a conda environment** (the program is then found whenever the environment is active)
+### Windows x86_64
 
-```bash
-conda activate myenv
-cp target/release/ovasm "$CONDA_PREFIX/bin/"
+Download `ovasm-v1.2.1-windows-x86_64.zip` from [GitHub Releases](https://github.com/forageseed/ovasm/releases/tag/v1.2.1), extract completely, and double-click `install.cmd` (or extract and run `bin\ovasm.exe` directly). Static CRT linking means no Visual C++ redistributable is required.
+
+## 2. Docker (GHCR)
+
+```sh
+docker pull ghcr.io/forageseed/ovasm:v1.2.1
+
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD:/work" ghcr.io/forageseed/ovasm:v1.2.1 \
+  run auto -i /work/sample.hifi.fq.gz -G all -t 16 -o /work/result
 ```
 
-## macOS (not tested by us)
+## 3. Apptainer / Singularity (`.sif`)
 
-```bash
-xcode-select --install                                              # C toolchain
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh      # Rust
+Pull from GHCR on HPC login nodes:
 
+```sh
+apptainer pull ovasm-v1.2.1.sif docker://ghcr.io/forageseed/ovasm:v1.2.1
+
+apptainer exec --bind "$PWD:/work" ovasm-v1.2.1.sif \
+  ovasm run auto -i /work/sample.hifi.fq.gz -G all -t 16 -o /work/result
+```
+
+Or build locally from a Linux release binary using `ovasm.def` in the repository root:
+
+```sh
+apptainer build --fakeroot --build-arg ovasm_binary=/absolute/path/to/ovasm \
+  ovasm-v1.2.1-linux-x86_64.sif ovasm.def
+```
+
+## 4. Conda / Mamba
+
+The cross-platform recipe lives at `packaging/conda-forge/recipes/ovasm/meta.yaml` in the main repository:
+
+```sh
+# Once merged on conda-forge:
+conda install -c conda-forge ovasm
+# or
+mamba install -c conda-forge ovasm
+
+# Local recipe build today:
+conda build packaging/conda-forge/recipes/ovasm
+```
+
+## 5. Build from Source (Rust 1.80+)
+
+```sh
 git clone https://github.com/forageseed/ovasm.git
 cd ovasm
-cargo install --path .                                              # installs to ~/.cargo/bin
+cargo install --path . --locked
 ovasm --version
 ```
-
-Open a new terminal after installing Rust so that `~/.cargo/bin` is on your `PATH`. To use another folder, copy
-`target/release/ovasm` there and add the folder to `PATH` in `~/.zshrc`, for example
-`export PATH="$HOME/tools:$PATH"`. If you use Homebrew, `brew install rust` is an alternative to rustup.
-
-## Windows (PowerShell)
-
-1. Install Rust from <https://rustup.rs> (`rustup-init.exe`, default MSVC toolchain). If it asks, install the
-   **Microsoft C++ Build Tools** (workload "Desktop development with C++").
-2. Build and install:
-
-```powershell
-git clone https://github.com/forageseed/ovasm.git
-cd ovasm
-cargo install --path .        # installs %USERPROFILE%\.cargo\bin\ovasm.exe, a folder rustup already put on PATH
-ovasm --version               # in a new PowerShell window
-```
-
-**Put it in a folder of your own**
-
-```powershell
-cargo build --release
-New-Item -ItemType Directory -Force C:\Tools\ovasm | Out-Null
-Copy-Item target\release\ovasm.exe C:\Tools\ovasm\
-[Environment]::SetEnvironmentVariable("Path", "C:\Tools\ovasm;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
-# open a new PowerShell window; `ovasm --version` should now work
-```
-
-## Use it from OrganelleVerse
-
-OrganelleVerse looks for `ovasm` on your `PATH`. If it is somewhere else, give the full path in
-`ORG_VERSE_OVASM_BIN`:
-
-```bash
-export ORG_VERSE_OVASM_BIN=$HOME/.cargo/bin/ovasm          # Linux / macOS: put it in ~/.bashrc or ~/.zshrc
-```
-
-```powershell
-[Environment]::SetEnvironmentVariable("ORG_VERSE_OVASM_BIN", "$env:USERPROFILE\.cargo\bin\ovasm.exe", "User")   # Windows
-```
-
-Then, in Python: `ov.assembly.assemble(data, organelle="mitochondrion", method="ovasm")`.
-
-## Update and remove
-
-```bash
-git pull
-cargo install --path . --force      # update
-cargo uninstall ovasm               # remove
-```
-
-## Problems
-
-| Message | What to do |
-|---|---|
-| `command not found: ovasm` / `'ovasm' is not recognized` | open a **new** terminal; check that the folder holding `ovasm` is on `PATH` (`echo $PATH`, `$env:Path`) |
-| `linker 'cc' not found` (Linux) | install a C compiler, see above |
-| `link.exe not found` (Windows) | install the Microsoft C++ Build Tools, then open a new window |
-| `package requires rustc 1.80` | `rustup update` |
-| the build cannot download crates | cargo needs internet access once; behind a proxy set `HTTPS_PROXY` |

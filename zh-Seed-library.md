@@ -1,61 +1,36 @@
-# 种子库
+# 内置种子库
 
 [English](Seed-library) | [简体中文](zh-Seed-library)
 
-ovasm 靠把 reads 和**种子**基因组匹配，从全基因组数据里找出细胞器 reads。程序里编进了一个陆生植物细胞器基因组的内置库，
-所以 `ovasm run` 不需要任何参考文件。
+**内置种子都是直接编译进程序的吗？是的。** OVASM 在编译期通过 Rust `include_bytes!` / `include_str!` 将全部内置核酸种子、三界保守蛋白面板、`.ovseed` 多界标记包、NCBI 细胞器遗传密码表和核 rDNA 过滤库完整打包进可执行文件，运行时**无需联网下载任何参考库**。
 
-- **版本 `v20261007`**：16 个线粒体基因组（7.0 Mb）和 44 个叶绿体基因组（6.4 Mb），都是完整的 RefSeq（或 GenBank）记录。
-  文件在仓库的 `seeddb/` 文件夹里，`manifest.json` 列出了每一条记录。
-- **运行时怎么用它。** 没给 `--seeds` 的细胞器就用这个库；用到的种子会写到 `<out>/seeds/`，运行因此记录了确切用了什么。
-  你给某个细胞器的种子只替换该细胞器的库。两个细胞器总是一起加种子（这样各自招各自的 reads）；
-  `--single-seed` 让另一个细胞器不加种子，不建议这样做。
-- **库里有拟南芥**（NC_037304.1 和 NC_000932.1）。所以拿拟南芥做测试时，种子就是它自己的基因组，不算盲测。
-  水稻（*Oryza sativa*）和丹参（*Salvia miltiorrhiza*）仍然没有放进去，让它们的测试保持独立。
-- **覆盖面故意很窄**：每个类群只有少数几个物种。物种太远时可能招到的 reads 很少（库里没有代表的类群，
-  线粒体可能几乎招不到）。这时用 `--seeds` 给一个更近的基因组，或者用[无种子模式](zh-Seed-free-mode)。
-  库里没有蕨类和石松类的线粒体；叶绿体里有蕨类和石松类。
+## 编译内置清单（`v1.2.1`）
 
-## 用自己的种子
+| 谱系 / 资源 | 内置内容 | 源码内置路径 |
+|---|---|---|
+| 陆生植物 `landplants`（`-x plant` / `0`） | **16 个植物线粒体**（7.0 Mb）+ **44 个植物叶绿体**（6.4 Mb） | `seeddb/landplants.{mitochondrion,plastid}.fasta` |
+| 后生动物 `metazoa`（`-x animal` / `1`） | **32 个动物线粒体**（海绵至脊椎动物）+ **551 个核心蛋白**（密码表 5） | `seeddb/metazoa.mitochondrion.fasta`、`data/metazoa_mito_proteins.faa` |
+| 真菌 `fungi`（`-x fungi` / `2`） | **19 个真菌线粒体**（芽枝霉至担子菌）+ **696 个核心蛋白**（密码表 4） | `seeddb/fungi.mitochondrion.fasta`、`data/fungi_mito_proteins.faa` |
+| 植物蛋白面板 | 植物线粒体/叶绿体保守蛋白面板 | `data/organelle_proteins.faa` |
+| 全真核 `.ovseed` 标记包 | 覆盖 8 大真核类群与细菌竞争诱饵的统一标记包 | `seeddb/full-eukaryota.ovseed` |
+| 核 rDNA 与密码表 | 高拷贝核 rDNA 排杂参考 + NCBI 遗传密码表 | `data/nuclear_rdna.fa`、`data/ncbi-organelle-genetic-codes.tsv` |
 
-```bash
-ovasm run --reads sample.hifi.fastq.gz --organelle both \
-  --seeds mitochondrion=mt_close_relative.fasta --seeds plastid=pt_close_relative.fasta --out out/
+此外，在 HiFi 全基因组模式下，OVASM 默认还会先执行**样本自提取蛋白播种（`-P`）**，仅当某个细胞器未检出独立深度蛋白簇时再回退到上述内置核酸种子。
+
+## 使用自定义种子（`-S` / `--seeds`）
+
+指定 `-S` / `--seeds` 仅替换对应细胞器的内置种子，另一个细胞器仍保留内置种子参与竞争防污染：
+
+```sh
+# HiFi / short / auto：分别传入线粒体与叶绿体种子
+ovasm run hifi -i sample.hifi.fq.gz -G all -S mt=mt_relative.fa -S pt=pt_relative.fa -o out/
+
+# 单目标可直接传 FASTA 路径
+ovasm run hifi -i sample.hifi.fq.gz -G pt -S my_plastid_seed.fa -o pt_out/
+
+# ONT / Hybrid 需使用长参数 --seeds
+ovasm run ont --reads sample.ont.fq.gz --organelle both \
+  --seeds mitochondrion=mt.fa --seeds plastid=pt.fa --out ont_out/
 ```
 
-重复写 `--seeds` 可以给多个文件。用 `--organelle mitochondrion` 或 `plastid` 时，只写一个路径就是给该细胞器加种子：
-`--seeds mt.fasta`。对招募来说，一个近缘物种比整个库更好；用一个近缘物种时，还可以用 `--recruit-depth 150`
-限制深度。用多物种库时不要设它。
-
-## 库里有什么
-
-**线粒体（16）**
-
-| 登录号 | 物种 |
-|---|---|
-| NC_015099.1 | *Beta vulgaris* subsp. *maritima* |
-| NC_008285.1 | *Brassica napus* |
-| NC_010303.1 | *Cycas taitungensis* |
-| NC_027976.1 | *Ginkgo biloba* |
-| NC_020455.1 | *Glycine max* |
-| NC_023337.1 | *Helianthus annuus* |
-| NC_021152.1 | *Liriodendron tulipifera* |
-| NC_037508.1 | *Marchantia polymorpha* subsp. *ruderalis* |
-| NC_006581.1 | *Nicotiana tabacum* |
-| NC_037468.1 | *Nymphaea colorata* |
-| NC_007945.1 | *Physcomitrium patens* |
-| NC_028096.1 | *Populus tremula* |
-| NC_036024.1 | *Triticum aestivum* |
-| NC_012119.1 | *Vitis vinifera* |
-| NC_008332.1 | *Zea mays* subsp. *parviglumis* |
-| NC_037304.1 | *Arabidopsis thaliana* |
-
-**叶绿体（44）**：*Alsophila spinulosa*、*Amborella trichopoda*、*Angiopteris evecta*、*Cedrus deodara*、*Citrus sinensis*、
-*Cryptomeria japonica*、*Cucumis sativus*、*Cycas taitungensis*、*Daucus carota*、*Ephedra equisetina*、*Equisetum arvense*、
-*Eucalyptus globulus*、*Ginkgo biloba*、*Glycine max*、*Gnetum parvifolium*、*Gossypium hirsutum*、*Helianthus annuus*、
-*Hordeum vulgare*、*Huperzia lucidula*、*Isoetes flaccida*、*Lactuca sativa*、*Lygodium japonicum*、*Marchantia paleacea*、
-*Medicago truncatula*、*Myriopteris lindheimeri*、*Nicotiana tabacum*、*Nymphaea alba*、*Ophioglossum californicum*、
-*Panax ginseng*、*Physcomitrium patens*、*Pinus thunbergii*、*Populus trichocarpa*、*Prunus persica*、*Psilotum nudum*、
-*Sorghum bicolor*、*Spinacia oleracea*、*Taxus mairei*、*Theobroma cacao*、*Triticum aestivum*、*Vitis vinifera*、
-*Welwitschia mirabilis*、*Zamia furfuracea*、*Zea mays*、*Arabidopsis thaliana*（NC_000932.1）。登录号见
-`seeddb/manifest.json`。
+多个文件可重复写 `-S` / `--seeds`。在 `run auto` 中传入 `-S` 会直接采用你的种子并跳过自动谱系推断。

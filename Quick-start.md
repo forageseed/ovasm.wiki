@@ -2,80 +2,56 @@
 
 [English](Quick-start) | [简体中文](zh-Quick-start)
 
-Install ovasm first ([Installation](Installation)). Then check that `ovasm --version` works.
+## 1. Automatic Dispatch (`run auto`)
 
-## 1. Assemble both organelles from HiFi reads
+Let OVASM detect the sequencing platform (`hifi`, `ont`, `hybrid`, `short`), BAM `MM`/`ML` modification tags, and eukaryotic lineage automatically from a bounded input prefix:
 
-```bash
-ovasm run --reads sample.hifi.fastq.gz --organelle both --out out/ --threads 8
+```sh
+ovasm run auto -i sample.fastq.gz -G all -t 16 -o result
+
+# Hybrid long + short input
+ovasm run auto --long sample.ont.fq.gz --short r1.fq.gz r2.fq.gz -G all -t 16 -o hybrid_out
 ```
 
-- `--reads` takes FASTQ or FASTA, optionally gzipped. Repeat it for several files.
-- `--organelle` is `mitochondrion`, `plastid` or `both`. `both` reads the raw data once and assembles each organelle
-  into its own folder, `out/mitochondrion/` and `out/plastid/`. For a single organelle the files go straight into `out/`.
-- No `--seeds` are needed: ovasm uses its built-in [seed library](Seed-library) and writes the seeds it used to
-  `out/seeds/`.
+Inspect `result/auto-dispatch.json` to see the inferred platform, `.ovseed` scores, and exact dispatched command.
 
-The log ends with one line per organelle, for example:
+## 2. PacBio HiFi (`run hifi`)
 
-```
-[ovasm] run: mitochondrion: 1 representative molecules; supported links 8/8; decisive=true
-[ovasm] run: plastid: 1 representative molecules; supported links 4/4; decisive=false
-```
+```sh
+# Land plants: mitochondrion + plastid in one pass (default -x landplants)
+ovasm run hifi -i reads.hifi.fq.gz -G all -t 16 -o plant_out
 
-## 2. Check the result before you use it
+# Animal mitochondrion (-G defaults to mitochondrion; -x 1 also works)
+ovasm run hifi -i reads.hifi.fq.gz -x animal -t 16 -o animal_mt
 
-Open `summary.json` in each organelle folder:
+# Fungal mitochondrion (-x fungi or -x 2)
+ovasm run hifi -i reads.hifi.fq.gz -x fungi -t 16 -o fungi_mt
 
-| Field | What it tells you |
-|---|---|
-| `k_accepted` | `true`: the graph at the chosen k is explained by the molecules. `false`: no k was good enough; the closest attempt was kept, so treat the result with care |
-| `decisive` | `true`: the reads single out one structure. `false`: several structures fit the reads equally well (common for plant mitochondria; not an error) |
-| `lengths`, `circular` | length of each molecule and whether it closes into a circle |
-| `links` | number of links in the graph |
+# Algae or custom organelle seeds
+ovasm run hifi -i reads.hifi.fq.gz -G all -S mt=algae_mt.fa -S pt=algae_pt.fa -t 16 -o algae_out
 
-`molecules.fasta` is the representative molecule. Details of every file: [Outputs](Outputs).
-
-## 3. Other read types
-
-```bash
-# Illumina reads: a dense graph, k comes from the read length. Give every read file with --reads.
-ovasm run --reads r1.fastq.gz --reads r2.fastq.gz --read-type sr --organelle both --out out/
-
-# reads that already belong to the organelle (for example from `ovasm recruit`)
-ovasm run --reads organelle.fastq --read-set target --organelle mitochondrion --out out/
+# Pooled / heteroplasmic sample haplotype phasing
+ovasm run hifi -i pooled.hifi.fq.gz -G pt --resolve-pooled-haplotypes -t 16 -o pooled_pt
 ```
 
-Noisy long reads (ONT, CLR) are first corrected with `ovasm correct`; see `ovasm correct --help`.
+> Tip: For huge HiFi libraries (>50 GB), compressing reads with `bgzip` enables multi-threaded BGZF decompression in `ovasm` (`run hifi`).
 
-## 4. Use your own seeds
+## 3. ONT, Hybrid & Illumina Short Reads
 
-```bash
-ovasm run --reads sample.hifi.fastq.gz --organelle both \
-  --seeds mitochondrion=mt_reference.fasta --seeds plastid=pt_reference.fasta --out out/
+```sh
+# ONT R10.4 Simplex / R9 / CLR (--chemistry auto enables phased overlap EC on R10 FASTQ)
+ovasm run ont --reads sample.ont.fq.gz --organelle both --threads 16 --out ont_out
+
+# Hybrid ONT + Illumina paired-end
+ovasm run hybrid --long sample.ont.fq.gz --short r1.fq.gz --short r2.fq.gz \
+  --organelle both --threads 16 --out hybrid_out
+
+# Illumina paired-end short reads
+ovasm run short -i r1.fq.gz r2.fq.gz -G all -t 16 -o short_out
 ```
 
-A close relative's genome recruits more reads than a distant one. Whatever organelle you leave out is still seeded
-from the library. More in [Seed library](Seed-library); with no seeds at all see [Seed-free mode](Seed-free-mode).
+## 4. Next Steps
 
-## 5. How sure are the junctions? (`--mode standard`)
-
-```bash
-ovasm run --reads sample.hifi.fastq.gz --organelle both --mode standard --out out/
-```
-
-`standard` also assembles downsampled replicates of the recruited reads and reports, for every junction, the share of
-replicates that reproduce it (`summary.json`, `replicates/junctions.tsv`). It needs about 60x of organelle depth;
-below that it falls back to `fast` and says so.
-
-## 6. Merge several samples into a pangenome graph
-
-Give each run its own sample name, then merge the OV-GFA graphs:
-
-```bash
-ovasm run --reads a.fastq.gz --organelle mitochondrion --sample sampleA --out runA/
-ovasm run --reads b.fastq.gz --organelle mitochondrion --sample sampleB --out runB/
-ovasm pan --gfa runA/organelle.gfa --gfa runB/organelle.gfa --out pan.gfa --out-json pan.json
-```
-
-For many samples put the paths in a file, one per line, and use `--gfa-list paths.txt`.
+- Check [Parameters](Parameters) for every flag (including `-g` genome size, `--nuclear-depth`, `--ram-cache-gb`, `--mode standard`).
+- Check [Outputs](Outputs) for `result.json`, `molecules.fasta`, `organelle.gfa`, and cleanup behavior.
+- See [Methylation](Methylation) for native `modBAM` runs and [Pangenome](Pangenome) for `pan merge` / `reconstruct` / `cohort`.
