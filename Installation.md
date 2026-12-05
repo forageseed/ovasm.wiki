@@ -38,18 +38,22 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 ## 3. Apptainer / Singularity (`.sif`)
 
-Pull from GHCR on HPC login nodes:
+Download the prebuilt `.sif` image (~14 MB, self-contained with all built-in seeds) from [GitHub Releases](https://github.com/forageseed/ovasm/releases/tag/v1.2.1):
+
+```sh
+curl -fsSLO https://github.com/forageseed/ovasm/releases/download/v1.2.1/ovasm-v1.2.1-linux-x86_64.sif
+curl -fsSLO https://github.com/forageseed/ovasm/releases/download/v1.2.1/ovasm-v1.2.1-linux-x86_64.sif.sha256
+sha256sum -c ovasm-v1.2.1-linux-x86_64.sif.sha256
+
+apptainer run --bind "$PWD:/work" ovasm-v1.2.1-linux-x86_64.sif \
+  run auto -i /work/sample.hifi.fq.gz -G all -t 16 -o /work/result
+```
+
+Or pull from GHCR / build locally using `ovasm.def`:
 
 ```sh
 apptainer pull ovasm-v1.2.1.sif docker://ghcr.io/forageseed/ovasm:v1.2.1
 
-apptainer exec --bind "$PWD:/work" ovasm-v1.2.1.sif \
-  ovasm run auto -i /work/sample.hifi.fq.gz -G all -t 16 -o /work/result
-```
-
-Or build locally from a Linux release binary using `ovasm.def` in the repository root:
-
-```sh
 apptainer build --fakeroot --build-arg ovasm_binary=/absolute/path/to/ovasm \
   ovasm-v1.2.1-linux-x86_64.sif ovasm.def
 ```
@@ -76,3 +80,17 @@ cd ovasm
 cargo install --path . --locked
 ovasm --version
 ```
+
+## 6. Mainland China / Restricted-GitHub Installation
+
+When GitHub or Docker Hub (`docker.io`) is blocked or slow:
+
+- **Conda TUNA / BFSU mirror (no GitHub needed once merged on `conda-forge`):**
+  ```sh
+  conda install -c https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge ovasm
+  # or BFSU:
+  conda install -c https://mirrors.bfsu.edu.cn/anaconda/cloud/conda-forge ovasm
+  ```
+- **GHCR direct pull:** `docker pull ghcr.io/forageseed/ovasm:v1.2.1` or `apptainer pull ovasm-v1.2.1.sif docker://ghcr.io/forageseed/ovasm:v1.2.1`
+- **Offline single-file copy:** download `ovasm-v1.2.1-linux-x86_64.tar.gz` or `ovasm-v1.2.1-linux-x86_64.sif` plus checksums on any connected machine, transfer via `scp`, and verify `sha256sum -c`.
+- **Rust source build via `rsproxy.cn`:** set `RUSTUP_DIST_SERVER=https://rsproxy.cn`, `RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup`, and point `[source.crates-io]` to `rsproxy-sparse` in `~/.cargo/config.toml`.
